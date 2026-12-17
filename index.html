@@ -1,0 +1,1884 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8" />
+    <title>비행구역 카카오맵 원 설정</title>
+    <style>
+        html, body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            font-family: 'Malgun Gothic', sans-serif;
+            box-sizing: border-box;
+        }
+        *, *::before, *::after {
+            box-sizing: inherit;
+        }
+        .wrap {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+        .panel {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            z-index: 20;
+            width: 340px;
+            max-width: calc(100% - 24px);
+            background: rgba(255, 255, 255, 0.96);
+            border: 1px solid #90caf9;
+            border-radius: 8px;
+            padding: 12px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+            font-size: 12px;
+            color: #222;
+        }
+        .panel h3 {
+            margin: 0;
+            font-size: 14px;
+            color: #0d47a1;
+        }
+        .panel {
+            max-height: calc(100% - 24px);
+            overflow-y: auto;
+        }
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+        .panel-toggle {
+            padding: 3px 8px;
+            font-size: 11px;
+            background: #e3f2fd;
+            color: #0d47a1;
+            border: 1px solid #90caf9;
+            white-space: nowrap;
+        }
+        .panel-toggle:hover {
+            background: #bbdefb;
+        }
+        /* 접힌 상태: 제목과 펼치기 버튼만 남겨 지도를 넓게 본다 (여백은 펼친 상태와 같게 유지해 제목이 움직이지 않게) */
+        .panel.collapsed .panel-header {
+            margin-bottom: 0;
+        }
+        .panel.collapsed .panel-body {
+            display: none;
+        }
+        .row {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 8px;
+            align-items: center;
+        }
+        .row > div {
+            flex: 1;
+        }
+        label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 3px;
+            font-size: 11px;
+            color: #444;
+        }
+        input[type="text"],
+        input[type="number"] {
+            width: 100%;
+            padding: 6px 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+        button {
+            padding: 7px 10px;
+            border: none;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        .btn-search {
+            background: #546e7a;
+            color: #fff;
+            white-space: nowrap;
+        }
+        .btn-send {
+            width: 100%;
+            background: #1976d2;
+            color: #fff;
+            padding: 9px;
+            font-size: 13px;
+            margin-top: 4px;
+        }
+        .btn-clear {
+            background: #eceff1;
+            color: #37474f;
+            border: 1px solid #cfd8dc;
+        }
+        .btn-sync {
+            background: #e3f2fd;
+            color: #0d47a1;
+            border: 1px solid #90caf9;
+        }
+        /* 위도·경도는 지도에서 정해지는 표시 전용 값이라 입력칸처럼 보이지 않게 한다 */
+        input.coord-display {
+            border: none;
+            background: #f1f3f5;
+            color: #555;
+            cursor: default;
+            pointer-events: none;
+        }
+        .search-results {
+            display: none;
+            max-height: 220px;
+            overflow-y: auto;
+            margin: -2px 0 8px 0;
+            border: 1px solid #cfd8dc;
+            border-radius: 4px;
+            background: #fff;
+        }
+        .search-results.show {
+            display: block;
+        }
+        .search-results .result-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 4px 8px;
+            font-size: 11px;
+            color: #555;
+            background: #f5f5f5;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        .search-results .result-head button {
+            background: none;
+            padding: 0 2px;
+            font-size: 14px;
+            color: #777;
+        }
+        .search-results .result-item {
+            display: block;
+            width: 100%;
+            text-align: left;
+            padding: 6px 8px;
+            border: none;
+            border-bottom: 1px solid #eee;
+            border-radius: 0;
+            background: #fff;
+            font-weight: normal;
+            cursor: pointer;
+        }
+        .search-results .result-item:hover,
+        .search-results .result-item.selected {
+            background: #e3f2fd;
+        }
+        .search-results .result-name {
+            font-size: 12px;
+            font-weight: bold;
+            color: #0d47a1;
+        }
+        .search-results .result-addr {
+            font-size: 11px;
+            color: #555;
+            margin-top: 2px;
+        }
+        .search-results .result-cat {
+            font-size: 10px;
+            color: #888;
+            margin-left: 4px;
+            font-weight: normal;
+        }
+        .airspace-box {
+            margin-top: 8px;
+            border-top: 1px solid #e0e0e0;
+            padding-top: 6px;
+        }
+        .airspace-box summary {
+            cursor: pointer;
+            font-weight: bold;
+            color: #b71c1c;
+            font-size: 12px;
+        }
+        .checkbox-line {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin: 6px 0;
+        }
+        .airspace-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px 10px;
+            margin: 4px 0;
+            font-size: 11px;
+        }
+        .airspace-legend label {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            margin: 0;
+            font-weight: normal;
+            font-size: 11px;
+            color: #333;
+            cursor: pointer;
+        }
+        .airspace-legend .swatch {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 2px;
+            background: var(--c);
+            opacity: 0.6;
+        }
+        .hint {
+            font-size: 11px;
+            color: #555;
+            margin: 4px 0 0 0;
+            line-height: 1.35;
+        }
+        .status {
+            margin-top: 6px;
+            font-size: 11px;
+            color: #1b5e20;
+            font-weight: bold;
+            min-height: 15px;
+        }
+        .handle-action-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            margin-left: 20px;
+            margin-top: -12px;
+            user-select: none;
+        }
+        .handle-save-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            height: 24px;
+            padding: 0 8px;
+            border-radius: 12px;
+            border: 2px solid #ffffff;
+            background: #2e7d32;
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: bold;
+            line-height: 1;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+        }
+        .handle-save-btn:hover {
+            background: #1b5e20;
+        }
+        .handle-save-btn.hidden {
+            display: none;
+        }
+        .handle-delete-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: 2px solid #ffffff;
+            background: #d32f2f;
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: bold;
+            line-height: 1;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+        }
+        .handle-delete-btn:hover {
+            background: #b71c1c;
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="panel" id="mapPanel">
+        <div class="panel-header">
+            <h3>비행구역 원 설정</h3>
+            <button type="button" id="panelToggleBtn" class="panel-toggle" title="패널 접기">접기 ▲</button>
+        </div>
+        <div class="panel-body">
+
+        <div class="row">
+            <input type="text" id="placeQuery" placeholder="장소 또는 주소 검색 (예: 전곡항)" />
+            <button type="button" id="searchBtn" class="btn-search">검색</button>
+        </div>
+        <div id="searchResults" class="search-results"></div>
+
+        <div class="row">
+            <div>
+                <label for="radiusInput">반경 (m)</label>
+                <input type="number" id="radiusInput" value="100" min="10" step="10" />
+            </div>
+        </div>
+
+        <div class="row">
+            <div>
+                <label for="latInput">위도 (Y)</label>
+                <input type="text" id="latInput" class="coord-display" readonly tabindex="-1" />
+            </div>
+            <div>
+                <label for="lngInput">경도 (X)</label>
+                <input type="text" id="lngInput" class="coord-display" readonly tabindex="-1" />
+            </div>
+        </div>
+
+        <p class="hint">원 내부 아무 곳이나 클릭·드래그하여 이동할 수 있으며, 주황 화살표로 반경을 조절합니다.</p>
+        <div id="statusMsg" class="status"></div>
+
+        <details class="airspace-box" id="airspaceBox">
+            <summary>공역(비행금지·제한구역) 지도 표시</summary>
+            <div class="checkbox-line">
+                <input type="checkbox" id="airspaceToggle" />
+                <label for="airspaceToggle" style="display:inline; margin:0;">공역 표시 켜기</label>
+            </div>
+            <div class="airspace-legend" id="airspaceLegend"></div>
+            <p class="hint">지도를 확대해야 공역이 표시됩니다. 참고용이며, 실제 비행 가능 여부는 드론원스탑 승인과 항공고시보를 따릅니다.</p>
+            <div id="airspaceStatus" class="status" style="color:#555;"></div>
+        </details>
+        </div>
+    </div>
+
+    <div id="map"></div>
+</div>
+
+<!-- 이 PC 전용 키 설정 (없거나 비어 있으면 브라우저에 저장된 값 사용) -->
+<script src="config.local.js"></script>
+<script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=3f7492725e640d5039f36cf659c2fc06&libraries=services&autoload=false"></script>
+<script>
+    const FIXED_EXT_ID = "jimahgedojidcmndoojihhakghjpimpa";
+    const DEFAULT_LAT = 37.5665;
+    const DEFAULT_LNG = 126.9780;
+    const RADIUS_STEP = 10;
+    const MIN_RADIUS = 10;
+
+    const placeQueryEl = document.getElementById("placeQuery");
+    const searchBtnEl = document.getElementById("searchBtn");
+    const radiusInputEl = document.getElementById("radiusInput");
+    const latInputEl = document.getElementById("latInput");
+    const lngInputEl = document.getElementById("lngInput");
+    const statusMsgEl = document.getElementById("statusMsg");
+
+    let map = null;
+    let marker = null;
+    let circle = null;
+    let radiusHandleMarker = null;
+    let radiusHandleImage = null;
+    let actionHandleOverlay = null;
+    let actionHandleGroupEl = null;
+    let saveHandleBtnEl = null;
+    let deleteHandleBtnEl = null;
+    let isDraggingRadiusHandle = false;
+    let isDraggingCenterMarker = false;
+    let isDraggingCircleBody = false;
+    let circleDragStartLatLng = null;
+    let circleDragOrigCenter = null;
+    let circleDragMoved = false;
+    let prevMapDraggable = true;
+    let isSavingInProgress = false;
+    let isDeletingInProgress = false;
+    let saveRequestSeq = 0;
+    let activeSaveRequestId = null;
+    let handledSaveRequestIds = new Set();
+    let inFlightSaveKey = "";
+    let lastSaveSignature = "";
+    let lastSaveTimestamp = 0;
+    let suppressNextMapClick = false;
+    let hasInitialViewportFitted = false;
+    let listMarkers = [];
+    let listCircles = [];
+    let listEntries = [];
+    let currentActiveId = null;
+    let isDraftNewMode = false;
+    let draftLat = null;
+    let draftLng = null;
+    let draftRadius = 100;
+    let selectedLat = null;
+    let selectedLng = null;
+    let autoSaveTimer = null;
+
+    // 설정 패널 접기/펼치기 (상태는 다음에 열 때도 유지)
+    const mapPanelEl = document.getElementById("mapPanel");
+    const panelToggleBtnEl = document.getElementById("panelToggleBtn");
+    const applyPanelCollapsed = (collapsed) => {
+        mapPanelEl.classList.toggle("collapsed", collapsed);
+        panelToggleBtnEl.textContent = collapsed ? "펼치기 ▼" : "접기 ▲";
+        panelToggleBtnEl.title = collapsed ? "패널 펼치기" : "패널 접기";
+        localStorage.setItem("mapPanelCollapsed", collapsed ? "1" : "0");
+    };
+    applyPanelCollapsed(localStorage.getItem("mapPanelCollapsed") === "1");
+    panelToggleBtnEl.addEventListener("click", () => {
+        applyPanelCollapsed(!mapPanelEl.classList.contains("collapsed"));
+    });
+
+    // 확장 ID는 확장(background.js)이 페이지 로드 후 자동으로 넣어준다 (입력칸 불필요)
+    let currentExtId = localStorage.getItem("droneExtId") || FIXED_EXT_ID;
+
+    window.onDroneExtIdInjected = (extId) => {
+        if (!extId || currentExtId === extId) return;
+        currentExtId = extId;
+        if (map) requestListFromPanel("확장 연결을 갱신하는 중...", true);
+    };
+
+    function setStatus(msg) {
+        statusMsgEl.textContent = msg;
+    }
+
+    function setSaveButtonsDisabled(disabled) {
+        if (saveHandleBtnEl) saveHandleBtnEl.disabled = Boolean(disabled);
+    }
+
+    function buildSaveSignature(actionName, payload) {
+        return `${actionName}|${payload.id || "new"}|${Number(payload.lat).toFixed(6)}|${Number(payload.lng).toFixed(6)}|${payload.radius}`;
+    }
+
+    function isDuplicateOrInFlightSave(actionName, payload) {
+        const sig = buildSaveSignature(actionName, payload);
+        if (isSavingInProgress || activeSaveRequestId !== null || inFlightSaveKey === sig) {
+            return true;
+        }
+        const now = Date.now();
+        if (sig === lastSaveSignature && now - lastSaveTimestamp < 1500) {
+            return true;
+        }
+        return false;
+    }
+
+    function markSaveStart(actionName, payload) {
+        saveRequestSeq += 1;
+        const reqId = `save_${saveRequestSeq}_${Date.now()}`;
+        const sig = buildSaveSignature(actionName, payload);
+        activeSaveRequestId = reqId;
+        inFlightSaveKey = sig;
+        lastSaveSignature = sig;
+        lastSaveTimestamp = Date.now();
+        isSavingInProgress = true;
+        setSaveButtonsDisabled(true);
+        return reqId;
+    }
+
+    function markSaveEnd(reqId) {
+        if (reqId) {
+            handledSaveRequestIds.add(reqId);
+            if (handledSaveRequestIds.size > 100) {
+                const firstVal = handledSaveRequestIds.values().next().value;
+                handledSaveRequestIds.delete(firstVal);
+            }
+        }
+        if (activeSaveRequestId === reqId) {
+            activeSaveRequestId = null;
+        }
+        isSavingInProgress = false;
+        inFlightSaveKey = "";
+        lastSaveTimestamp = Date.now();
+        setSaveButtonsDisabled(false);
+    }
+
+    function snapRadius10m(val) {
+        const num = Number(val);
+        if (!Number.isFinite(num) || num <= 0) return 100;
+        const snapped = Math.round(num / RADIUS_STEP) * RADIUS_STEP;
+        return Math.max(MIN_RADIUS, snapped);
+    }
+
+    function getRadiusMeters() {
+        return snapRadius10m(radiusInputEl.value);
+    }
+
+    function computeEastLatLng(lat, lng, meters) {
+        const metersPerDegLng = 111320 * Math.cos((lat * Math.PI) / 180);
+        const safeMetersPerDegLng = Math.abs(metersPerDegLng) > 1 ? metersPerDegLng : 111320;
+        const deltaLng = meters / safeMetersPerDegLng;
+        return new kakao.maps.LatLng(lat, lng + deltaLng);
+    }
+
+    function computeDistanceMeters(lat1, lng1, lat2, lng2) {
+        const poly = new kakao.maps.Polyline({
+            path: [
+                new kakao.maps.LatLng(lat1, lng1),
+                new kakao.maps.LatLng(lat2, lng2)
+            ]
+        });
+        return poly.getLength();
+    }
+
+    function getFixedCircleCenter() {
+        if (marker && marker.getMap() && typeof marker.getPosition === "function") {
+            const mPos = marker.getPosition();
+            if (mPos) {
+                const mLat = Number(mPos.getLat());
+                const mLng = Number(mPos.getLng());
+                if (Number.isFinite(mLat) && Number.isFinite(mLng)) {
+                    return { lat: mLat, lng: mLng };
+                }
+            }
+        }
+        if (circle && circle.getMap() && typeof circle.getPosition === "function") {
+            const cPos = circle.getPosition();
+            if (cPos) {
+                const cLat = Number(cPos.getLat());
+                const cLng = Number(cPos.getLng());
+                if (Number.isFinite(cLat) && Number.isFinite(cLng)) {
+                    return { lat: cLat, lng: cLng };
+                }
+            }
+        }
+        const fLat = Number(selectedLat);
+        const fLng = Number(selectedLng);
+        return { lat: fLat, lng: fLng };
+    }
+
+    function stopOverlayPropagation(el) {
+        ["mousedown", "pointerdown", "touchstart", "dblclick"].forEach((evtName) => {
+            el.addEventListener(evtName, (e) => {
+                e.stopPropagation();
+            });
+        });
+    }
+
+    function getRadiusHandleImage() {
+        if (radiusHandleImage) return radiusHandleImage;
+        const svg = `
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+                <circle cx="16" cy="16" r="14" fill="#e65100" stroke="#ffffff" stroke-width="2.5"/>
+                <path d="M8 16 H24 M12 11.5 L8 16 L12 20.5 M20 11.5 L24 16 L20 20.5" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        `.trim();
+        const url = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
+        const size = new kakao.maps.Size(32, 32);
+        const offset = new kakao.maps.Point(16, 16);
+        radiusHandleImage = new kakao.maps.MarkerImage(url, size, { offset });
+        return radiusHandleImage;
+    }
+
+    function syncSaveButtonVisibility() {
+        if (!saveHandleBtnEl) return;
+        const isNewCircle = Boolean(isDraftNewMode || !currentActiveId);
+        saveHandleBtnEl.classList.toggle("hidden", !isNewCircle);
+    }
+
+    function sendToExtensionMessage(actionName, payload, onDone) {
+        const extId = currentExtId;
+        if (extId && window.chrome && chrome.runtime && typeof chrome.runtime.sendMessage === "function") {
+            try {
+                chrome.runtime.sendMessage(extId, { action: actionName, payload }, (res) => {
+                    if (typeof onDone === "function") {
+                        onDone(chrome.runtime.lastError || null, res);
+                    }
+                });
+                return true;
+            } catch (err) {
+                if (typeof onDone === "function") {
+                    onDone(err, null);
+                }
+            }
+        } else if (typeof onDone === "function") {
+            onDone(new Error("chrome.runtime.sendMessage 사용 불가 (externally_connectable 확인 필요)"), null);
+        }
+        return false;
+    }
+
+    function requestListFromPanel(reasonText = "리스트 동기화 요청 중...", preserveViewport = true) {
+        setStatus(reasonText);
+        sendToExtensionMessage("MAP_SITE_REQUEST_LIST", {}, (err, res) => {
+            if (err) {
+                setStatus(`동기화 연결 실패: ${err.message}`);
+                return;
+            }
+            if (res && res.listData) {
+                renderPanelListOnMap(res.listData, {
+                    preserveViewport,
+                    preferPayloadActiveId: true
+                });
+            } else {
+                hideActiveEditorOverlays();
+                clearListOverlays();
+                currentActiveId = null;
+                isDraftNewMode = false;
+                selectedLat = null;
+                selectedLng = null;
+                latInputEl.value = "";
+                lngInputEl.value = "";
+                setStatus("등록된 비행구역이 없습니다. 지도를 클릭하거나 검색하세요.");
+            }
+        });
+    }
+
+    function autoSaveActiveCircleIfNeeded(delayMs = 0) {
+        if (!currentActiveId || isDraftNewMode || isSavingInProgress || isDeletingInProgress) return;
+        if (autoSaveTimer) {
+            clearTimeout(autoSaveTimer);
+            autoSaveTimer = null;
+        }
+        if (delayMs > 0) {
+            autoSaveTimer = setTimeout(() => {
+                autoSaveTimer = null;
+                saveCircleFromOverlay({ isAuto: true });
+            }, delayMs);
+            return;
+        }
+        saveCircleFromOverlay({ isAuto: true });
+    }
+
+    function applyCenterPosition(lat, lng, isFinal = false) {
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+        const rad = getRadiusMeters();
+        const pos = new kakao.maps.LatLng(lat, lng);
+
+        selectedLat = lat;
+        selectedLng = lng;
+        latInputEl.value = lat.toFixed(6);
+        lngInputEl.value = lng.toFixed(6);
+
+        if (isDraftNewMode) {
+            draftLat = lat;
+            draftLng = lng;
+            draftRadius = rad;
+        }
+
+        if (marker) {
+            marker.setPosition(pos);
+            marker.setMap(map);
+        }
+        if (circle) {
+            circle.setPosition(pos);
+            circle.setRadius(rad);
+            circle.setMap(map);
+        }
+        if (!isDraftNewMode && currentActiveId) {
+            const entry = listEntries.find((e) => e.id === currentActiveId);
+            if (entry) {
+                entry.lat = lat;
+                entry.lng = lng;
+                entry.radius = rad;
+                if (entry.circle) {
+                    entry.circle.setPosition(pos);
+                    entry.circle.setRadius(rad);
+                }
+            }
+        }
+        ensureRadiusHandleMarker(pos, rad);
+
+        if (isFinal) {
+            if (isDraftNewMode) {
+                setStatus(`새 원 이동 완료: ${lat.toFixed(6)}, ${lng.toFixed(6)} (${rad}m)`);
+            } else {
+                setStatus(`원 이동 반영 및 자동 저장 중: ${lat.toFixed(6)}, ${lng.toFixed(6)} (${rad}m)`);
+                autoSaveActiveCircleIfNeeded(0);
+            }
+        } else {
+            setStatus(`원 이동 중: ${lat.toFixed(6)}, ${lng.toFixed(6)} (${rad}m)`);
+        }
+    }
+
+    function syncCenterFromMarker(isFinal = false) {
+        if (!marker) return;
+        const pos = marker.getPosition();
+        if (!pos) return;
+        applyCenterPosition(Number(pos.getLat()), Number(pos.getLng()), isFinal);
+    }
+
+    function updateCircleDragFromLatLng(currLatLng, isFinal = false) {
+        if (!isDraggingCircleBody || !circleDragStartLatLng || !circleDragOrigCenter || !currLatLng) return;
+        const deltaLat = Number(currLatLng.getLat()) - Number(circleDragStartLatLng.getLat());
+        const deltaLng = Number(currLatLng.getLng()) - Number(circleDragStartLatLng.getLng());
+        if (Math.abs(deltaLat) > 1e-7 || Math.abs(deltaLng) > 1e-7) {
+            circleDragMoved = true;
+        }
+        const nextLat = circleDragOrigCenter.lat + deltaLat;
+        const nextLng = circleDragOrigCenter.lng + deltaLng;
+        applyCenterPosition(nextLat, nextLng, isFinal);
+    }
+
+    function updateCircleDragFromClientXY(clientX, clientY, isFinal = false) {
+        if (!map || !isDraggingCircleBody) return;
+        const container = document.getElementById("map");
+        if (!container) return;
+        const rect = container.getBoundingClientRect();
+        const x = clientX - rect.left;
+        const y = clientY - rect.top;
+        if (x < 0 || y < 0 || x > rect.width || y > rect.height) return;
+
+        const proj = map.getProjection();
+        if (!proj || typeof proj.coordsFromContainerPoint !== "function") return;
+        const latLng = proj.coordsFromContainerPoint(new kakao.maps.Point(x, y));
+        if (!latLng) return;
+        updateCircleDragFromLatLng(latLng, isFinal);
+    }
+
+    function attachCenterMarkerDragEvents(targetMarker) {
+        if (!targetMarker || targetMarker.__dragBound) return;
+        targetMarker.__dragBound = true;
+
+        kakao.maps.event.addListener(targetMarker, "dragstart", () => {
+            isDraggingCenterMarker = true;
+            isDraggingRadiusHandle = false;
+            isDraggingCircleBody = false;
+            suppressNextMapClick = true;
+            syncCenterFromMarker(false);
+        });
+
+        kakao.maps.event.addListener(targetMarker, "drag", () => {
+            syncCenterFromMarker(false);
+        });
+
+        kakao.maps.event.addListener(targetMarker, "dragend", () => {
+            syncCenterFromMarker(true);
+            setTimeout(() => {
+                isDraggingCenterMarker = false;
+                suppressNextMapClick = false;
+            }, 60);
+        });
+    }
+
+    function updateRadiusFromLatLng(targetLatLng, isFinal = false) {
+        if (!circle || !targetLatLng) return;
+        const center = circle.getPosition();
+        if (!center) return;
+
+        const rawDist = computeDistanceMeters(
+            center.getLat(),
+            center.getLng(),
+            targetLatLng.getLat(),
+            targetLatLng.getLng()
+        );
+        const snappedRad = snapRadius10m(rawDist);
+        radiusInputEl.value = String(snappedRad);
+        circle.setRadius(snappedRad);
+
+        if (isDraftNewMode) {
+            draftRadius = snappedRad;
+        } else if (currentActiveId) {
+            const entry = listEntries.find((e) => e.id === currentActiveId);
+            if (entry) {
+                entry.radius = snappedRad;
+                if (entry.circle) {
+                    entry.circle.setRadius(snappedRad);
+                }
+            }
+        }
+
+        if (isFinal) {
+            const finalEastPos = computeEastLatLng(center.getLat(), center.getLng(), snappedRad);
+            if (radiusHandleMarker) {
+                radiusHandleMarker.setPosition(finalEastPos);
+            }
+            ensureActionHandleOverlay(finalEastPos);
+            if (isDraftNewMode) {
+                setStatus(`새 원 반경 ${snappedRad}m 반영됨 ('저장'으로 추가)`);
+            } else {
+                setStatus(`반경 ${snappedRad}m 반영 및 자동 저장 중...`);
+                autoSaveActiveCircleIfNeeded(0);
+            }
+        } else {
+            ensureActionHandleOverlay(targetLatLng);
+            setStatus(`반경 조절 중: ${snappedRad}m (10m 단위)`);
+        }
+    }
+
+    function updateRadiusFromClientXY(clientX, clientY, isFinal = false) {
+        if (!map || !circle) return;
+        const container = document.getElementById("map");
+        if (!container) return;
+        const rect = container.getBoundingClientRect();
+        const x = clientX - rect.left;
+        const y = clientY - rect.top;
+        if (x < 0 || y < 0 || x > rect.width || y > rect.height) return;
+
+        const proj = map.getProjection();
+        if (!proj || typeof proj.coordsFromContainerPoint !== "function") return;
+        const latLng = proj.coordsFromContainerPoint(new kakao.maps.Point(x, y));
+        if (!latLng) return;
+
+        if (radiusHandleMarker && !isFinal) {
+            radiusHandleMarker.setPosition(latLng);
+        }
+        updateRadiusFromLatLng(latLng, isFinal);
+    }
+
+    function hideActiveEditorOverlays() {
+        if (marker) marker.setMap(null);
+        if (circle) circle.setMap(null);
+        if (radiusHandleMarker) radiusHandleMarker.setMap(null);
+        if (actionHandleOverlay) actionHandleOverlay.setMap(null);
+    }
+
+    // 카카오 지도 SDK의 장소검색·주소변환 기능 (REST 키 대신 도메인이 등록된 지도 JS 키를 사용)
+    let kakaoPlaces = null;
+    let kakaoGeocoder = null;
+    const getKakaoPlaces = () => (kakaoPlaces ||= new kakao.maps.services.Places());
+    const getKakaoGeocoder = () => (kakaoGeocoder ||= new kakao.maps.services.Geocoder());
+
+    // SDK의 콜백 방식 검색을 Promise로 감싼다: 결과 없음 → 빈 배열, 오류 → 예외
+    const kakaoServiceCall = (invoke) => new Promise((resolve, reject) => {
+        invoke((result, status) => {
+            const S = kakao.maps.services.Status;
+            if (status === S.OK) resolve(result);
+            else if (status === S.ZERO_RESULT) resolve([]);
+            else reject(new Error("카카오 검색 오류"));
+        });
+    });
+
+    // 구역 이름 = 중심 좌표의 실제 주소 (사이트가 지번 주소를 우선 쓰므로 지번 → 도로명 순)
+    const areaLabelCache = new Map();
+    async function buildAreaLabel(lat, lng) {
+        const coordText = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+        const cacheKey = `${lat.toFixed(5)},${lng.toFixed(5)}`;
+        if (areaLabelCache.has(cacheKey)) return areaLabelCache.get(cacheKey);
+        let label = `주소 없음 (${coordText})`;
+        try {
+            const docs = await kakaoServiceCall((cb) => getKakaoGeocoder().coord2Address(lng, lat, cb));
+            const doc = docs[0];
+            const name = doc?.address?.address_name || doc?.road_address?.address_name;
+            if (name) label = name;
+        } catch (_) {
+            return coordText;
+        }
+        areaLabelCache.set(cacheKey, label);
+        return label;
+    }
+
+    async function saveCircleFromOverlay(options = {}) {
+        const isAuto = Boolean(options.isAuto);
+        const { lat, lng } = getFixedCircleCenter();
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+            if (!isAuto) setStatus("먼저 원 위치를 지정하세요.");
+            return;
+        }
+
+        const rad = getRadiusMeters();
+        selectedLat = lat;
+        selectedLng = lng;
+        latInputEl.value = lat.toFixed(6);
+        lngInputEl.value = lng.toFixed(6);
+
+        if (isDraftNewMode) {
+            const labelText = await buildAreaLabel(lat, lng);
+            const payload = {
+                id: null,
+                label: labelText,
+                address: labelText,
+                lat,
+                lng,
+                radius: rad
+            };
+            if (isDuplicateOrInFlightSave("MAP_SITE_COORDS_SELECTED", payload)) {
+                return;
+            }
+            const reqId = markSaveStart("MAP_SITE_COORDS_SELECTED", payload);
+            sendToExtensionMessage("MAP_SITE_COORDS_SELECTED", payload, (err, res) => {
+                if (handledSaveRequestIds.has(reqId)) {
+                    return;
+                }
+                markSaveEnd(reqId);
+                if (err) {
+                    setStatus(`저장 실패: ${err.message}`);
+                    return;
+                }
+                isDraftNewMode = false;
+                hideActiveEditorOverlays();
+                if (res && res.listData) {
+                    const nextId =
+                        res.listData.activeId ||
+                        (Array.isArray(res.listData.items) && res.listData.items[0]
+                            ? res.listData.items[0].id
+                            : null);
+                    currentActiveId = nextId;
+                    renderPanelListOnMap(res.listData, {
+                        preserveViewport: true,
+                        preferPayloadActiveId: true
+                    });
+                }
+                setStatus(`새 구역 저장 완료: ${labelText} (${rad}m)`);
+            });
+            return;
+        }
+
+        // 원을 옮겼을 수 있으므로 현재 중심 좌표의 주소로 이름을 다시 정한다
+        const labelText = await buildAreaLabel(lat, lng);
+
+        const payload = {
+            id: currentActiveId || null,
+            label: labelText,
+            address: labelText,
+            lat,
+            lng,
+            radius: rad
+        };
+
+        if (currentActiveId) {
+            if (isDuplicateOrInFlightSave("MAP_SITE_SAVE_ITEM", payload)) {
+                return;
+            }
+            const reqId = markSaveStart("MAP_SITE_SAVE_ITEM", payload);
+            sendToExtensionMessage("MAP_SITE_SAVE_ITEM", payload, (err, res) => {
+                if (handledSaveRequestIds.has(reqId)) {
+                    return;
+                }
+                markSaveEnd(reqId);
+                if (err) {
+                    setStatus(`${isAuto ? "자동 저장" : "수정 저장"} 실패: ${err.message}`);
+                    return;
+                }
+                if (res && res.listData) {
+                    renderPanelListOnMap(res.listData, {
+                        preserveViewport: true,
+                        preferPayloadActiveId: false
+                    });
+                }
+                setStatus(`${isAuto ? "자동 저장" : "수정 저장"} 완료: ${labelText} (${rad}m)`);
+            });
+        }
+    }
+
+    function deleteActiveCircleAndItem() {
+        if (isDeletingInProgress) return;
+        if (autoSaveTimer) {
+            clearTimeout(autoSaveTimer);
+            autoSaveTimer = null;
+        }
+
+        if (isDraftNewMode) {
+            isDraftNewMode = false;
+            hideActiveEditorOverlays();
+            if (currentActiveId) {
+                const activeEntry = listEntries.find((e) => e.id === currentActiveId);
+                if (activeEntry) {
+                    updateInputsAndCircle(
+                        activeEntry.lat,
+                        activeEntry.lng,
+                        activeEntry.radius,
+                        false,
+                        activeEntry.id,
+                        false
+                    );
+                }
+            }
+            refreshPinnedActiveMarkers();
+            syncSaveButtonVisibility();
+            setStatus("새 원 작성이 취소되었습니다.");
+            return;
+        }
+
+        const targetId = currentActiveId;
+        const activeEntry = targetId ? listEntries.find((e) => e.id === targetId) : null;
+        const { lat, lng } = getFixedCircleCenter();
+
+        hideActiveEditorOverlays();
+
+        if (targetId) {
+            isDeletingInProgress = true;
+            const delPayload = {
+                id: targetId,
+                lat: activeEntry ? activeEntry.lat : lat,
+                lng: activeEntry ? activeEntry.lng : lng,
+                address: activeEntry ? activeEntry.address : ""
+            };
+            sendToExtensionMessage("MAP_SITE_DELETE_ITEM", delPayload, (err, res) => {
+                isDeletingInProgress = false;
+                if (err) {
+                    setStatus(`패널 삭제 실패: ${err.message}`);
+                    return;
+                }
+                currentActiveId = res?.listData?.activeId || null;
+                hideActiveEditorOverlays();
+                if (res && res.listData) {
+                    renderPanelListOnMap(res.listData, {
+                        preserveViewport: true,
+                        preferPayloadActiveId: true
+                    });
+                } else {
+                    clearListOverlays();
+                    latInputEl.value = "";
+                    lngInputEl.value = "";
+                    syncSaveButtonVisibility();
+                }
+                setStatus("패널 및 지도에서 삭제 완료되었습니다.");
+            });
+        } else {
+            currentActiveId = null;
+            latInputEl.value = "";
+            lngInputEl.value = "";
+            syncSaveButtonVisibility();
+            setStatus("임시 원이 삭제되었습니다.");
+        }
+    }
+
+    function ensureActionHandleOverlay(handlePos) {
+        if (!map) return;
+        if (!actionHandleGroupEl) {
+            actionHandleGroupEl = document.createElement("div");
+            actionHandleGroupEl.className = "handle-action-group";
+            stopOverlayPropagation(actionHandleGroupEl);
+
+            saveHandleBtnEl = document.createElement("button");
+            saveHandleBtnEl.type = "button";
+            saveHandleBtnEl.className = "handle-save-btn";
+            saveHandleBtnEl.title = "새 원 저장";
+            saveHandleBtnEl.textContent = "저장";
+            stopOverlayPropagation(saveHandleBtnEl);
+
+            deleteHandleBtnEl = document.createElement("button");
+            deleteHandleBtnEl.type = "button";
+            deleteHandleBtnEl.className = "handle-delete-btn";
+            deleteHandleBtnEl.title = "원 삭제";
+            deleteHandleBtnEl.textContent = "×";
+            stopOverlayPropagation(deleteHandleBtnEl);
+
+            actionHandleGroupEl.appendChild(saveHandleBtnEl);
+            actionHandleGroupEl.appendChild(deleteHandleBtnEl);
+        }
+
+        if (saveHandleBtnEl && !saveHandleBtnEl.__clickBound) {
+            saveHandleBtnEl.__clickBound = true;
+            saveHandleBtnEl.addEventListener("click", (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                e.stopImmediatePropagation();
+                saveCircleFromOverlay({ isAuto: false });
+            });
+        }
+
+        if (deleteHandleBtnEl && !deleteHandleBtnEl.__clickBound) {
+            deleteHandleBtnEl.__clickBound = true;
+            deleteHandleBtnEl.addEventListener("click", (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                e.stopImmediatePropagation();
+                deleteActiveCircleAndItem();
+            });
+        }
+
+        syncSaveButtonVisibility();
+
+        if (!actionHandleOverlay) {
+            actionHandleOverlay = new kakao.maps.CustomOverlay({
+                position: handlePos,
+                content: actionHandleGroupEl,
+                xAnchor: 0,
+                yAnchor: 0.5,
+                zIndex: 14
+            });
+        } else {
+            actionHandleOverlay.setPosition(handlePos);
+        }
+        actionHandleOverlay.setMap(map);
+    }
+
+    // isFinal=false: 입력 중 미리보기 (입력칸 값은 건드리지 않음)
+    // isFinal=true : 입력 완료 → 10m 단위로 맞춘 값을 입력칸에 쓰고 저장
+    function applyLiveRadius(rad, isFinal = false) {
+        const snapped = snapRadius10m(rad);
+        if (isFinal) radiusInputEl.value = String(snapped);
+        if (circle && circle.getMap()) {
+            circle.setRadius(snapped);
+        }
+        if (isDraftNewMode) {
+            draftRadius = snapped;
+        } else if (currentActiveId) {
+            const entry = listEntries.find((e) => e.id === currentActiveId);
+            if (entry && entry.circle) {
+                entry.circle.setRadius(snapped);
+            }
+        }
+        const center = getFixedCircleCenter();
+        if (Number.isFinite(center.lat) && Number.isFinite(center.lng) && radiusHandleMarker && radiusHandleMarker.getMap()) {
+            const eastPos = computeEastLatLng(center.lat, center.lng, snapped);
+            radiusHandleMarker.setPosition(eastPos);
+            ensureActionHandleOverlay(eastPos);
+        }
+        if (isFinal && !isDraftNewMode) {
+            autoSaveActiveCircleIfNeeded(250);
+        }
+    }
+
+    function ensureRadiusHandleMarker(centerPos, rad) {
+        if (!map) return;
+        const handlePos = computeEastLatLng(centerPos.getLat(), centerPos.getLng(), rad);
+        const handleImg = getRadiusHandleImage();
+
+        if (!radiusHandleMarker) {
+            radiusHandleMarker = new kakao.maps.Marker({
+                position: handlePos,
+                map,
+                image: handleImg,
+                draggable: true,
+                zIndex: 15,
+                title: "화살표를 클릭·드래그하여 반경 조절 (10m 단위)"
+            });
+
+            kakao.maps.event.addListener(radiusHandleMarker, "dragstart", () => {
+                isDraggingRadiusHandle = true;
+                isDraggingCenterMarker = false;
+                isDraggingCircleBody = false;
+                suppressNextMapClick = true;
+                updateRadiusFromLatLng(radiusHandleMarker.getPosition(), false);
+            });
+
+            kakao.maps.event.addListener(radiusHandleMarker, "drag", () => {
+                updateRadiusFromLatLng(radiusHandleMarker.getPosition(), false);
+            });
+
+            kakao.maps.event.addListener(radiusHandleMarker, "dragend", () => {
+                updateRadiusFromLatLng(radiusHandleMarker.getPosition(), true);
+                setTimeout(() => {
+                    isDraggingRadiusHandle = false;
+                    suppressNextMapClick = false;
+                }, 60);
+            });
+        } else {
+            radiusHandleMarker.setImage(handleImg);
+            radiusHandleMarker.setZIndex(15);
+            radiusHandleMarker.setPosition(handlePos);
+            radiusHandleMarker.setMap(map);
+        }
+
+        ensureActionHandleOverlay(handlePos);
+    }
+
+    function attachActiveCircleDragEvents(targetCircle) {
+        if (!targetCircle || targetCircle.__activeDragBound) return;
+        targetCircle.__activeDragBound = true;
+
+        kakao.maps.event.addListener(targetCircle, "mousedown", (mouseEvent) => {
+            if (isDraggingCenterMarker || isDraggingRadiusHandle || !mouseEvent || !mouseEvent.latLng) return;
+            const center = getFixedCircleCenter();
+            if (!Number.isFinite(center.lat) || !Number.isFinite(center.lng)) return;
+
+            isDraggingCircleBody = true;
+            circleDragMoved = false;
+            suppressNextMapClick = true;
+            circleDragStartLatLng = mouseEvent.latLng;
+            circleDragOrigCenter = { lat: center.lat, lng: center.lng };
+            if (map && typeof map.getDraggable === "function" && typeof map.setDraggable === "function") {
+                prevMapDraggable = map.getDraggable();
+                map.setDraggable(false);
+            }
+        });
+
+        kakao.maps.event.addListener(targetCircle, "click", () => {
+            if (circleDragMoved) {
+                circleDragMoved = false;
+                return;
+            }
+            if (!isDraftNewMode && currentActiveId) {
+                const entry = listEntries.find((e) => e.id === currentActiveId);
+                if (entry) {
+                    selectExistingAreaEntry(entry, false);
+                }
+            }
+        });
+    }
+
+    function updateInputsAndCircle(lat, lng, radius, shouldPan = false, activeIdOverride = null, draftMode = false) {
+        if (activeIdOverride !== null) {
+            currentActiveId = activeIdOverride;
+        }
+        isDraftNewMode = Boolean(draftMode);
+        selectedLat = Number(lat);
+        selectedLng = Number(lng);
+        const rad = snapRadius10m(radius);
+
+        if (isDraftNewMode) {
+            draftLat = selectedLat;
+            draftLng = selectedLng;
+            draftRadius = rad;
+        }
+
+        latInputEl.value = selectedLat.toFixed(6);
+        lngInputEl.value = selectedLng.toFixed(6);
+        if (!isDraggingRadiusHandle) {
+            radiusInputEl.value = String(rad);
+        }
+
+        const pos = new kakao.maps.LatLng(selectedLat, selectedLng);
+
+        if (!marker) {
+            marker = new kakao.maps.Marker({
+                position: pos,
+                map,
+                draggable: true,
+                zIndex: 6,
+                title: "드래그하여 원 중심 이동"
+            });
+            attachCenterMarkerDragEvents(marker);
+        } else {
+            marker.setDraggable(true);
+            marker.setZIndex(6);
+            marker.setPosition(pos);
+            marker.setMap(map);
+            attachCenterMarkerDragEvents(marker);
+        }
+
+        if (!circle) {
+            circle = new kakao.maps.Circle({
+                center: pos,
+                radius: rad,
+                strokeWeight: 2,
+                strokeColor: "#1565c0",
+                strokeOpacity: 0.9,
+                strokeStyle: "solid",
+                fillColor: "#1976d2",
+                fillOpacity: 0.22,
+                zIndex: 3,
+                map
+            });
+            attachActiveCircleDragEvents(circle);
+        } else {
+            circle.setPosition(pos);
+            circle.setRadius(rad);
+            circle.setZIndex(3);
+            circle.setMap(map);
+            attachActiveCircleDragEvents(circle);
+        }
+
+        ensureRadiusHandleMarker(pos, rad);
+        syncSaveButtonVisibility();
+
+        if (shouldPan) {
+            map.panTo(pos);
+        }
+    }
+
+    function clearListOverlays() {
+        listMarkers.forEach((m) => {
+            m.setMap(null);
+            if (m.__pinnedMarker && m.__pinnedMarker !== m) {
+                m.__pinnedMarker.setMap(null);
+            }
+        });
+        listEntries.forEach((entry) => {
+            if (entry.pinnedMarker) {
+                entry.pinnedMarker.setMap(null);
+            }
+        });
+        listCircles.forEach((c) => c.setMap(null));
+        listMarkers = [];
+        listCircles = [];
+        listEntries = [];
+    }
+
+    function refreshPinnedActiveMarkers() {
+        listEntries.forEach((entry) => {
+            const isCurrentEditing = !isDraftNewMode && entry.id === currentActiveId;
+            if (isCurrentEditing) {
+                if (entry.marker) entry.marker.setMap(null);
+                if (entry.pinnedMarker) entry.pinnedMarker.setMap(null);
+                return;
+            }
+            if (entry.id === currentActiveId && isDraftNewMode) {
+                if (entry.marker) entry.marker.setMap(null);
+                if (!entry.pinnedMarker) {
+                    entry.pinnedMarker = new kakao.maps.Marker({
+                        position: new kakao.maps.LatLng(entry.lat, entry.lng),
+                        map,
+                        draggable: false,
+                        zIndex: 5,
+                        title: "기존 수정 중 구역 중심"
+                    });
+                } else {
+                    entry.pinnedMarker.setPosition(new kakao.maps.LatLng(entry.lat, entry.lng));
+                    entry.pinnedMarker.setMap(map);
+                }
+            } else {
+                if (entry.pinnedMarker) entry.pinnedMarker.setMap(null);
+                if (entry.marker) entry.marker.setMap(map);
+            }
+        });
+    }
+
+    function selectExistingAreaEntry(item, shouldPan = false) {
+        if (autoSaveTimer) {
+            clearTimeout(autoSaveTimer);
+            autoSaveTimer = null;
+            saveCircleFromOverlay({ isAuto: true });
+        }
+        isDraftNewMode = false;
+        const latNum = Number(item.lat);
+        const lngNum = Number(item.lng);
+        const radNum = snapRadius10m(item.radius);
+        currentActiveId = item.id;
+        refreshPinnedActiveMarkers();
+        updateInputsAndCircle(latNum, lngNum, radNum, shouldPan, item.id, false);
+        if (item.address) {
+            placeQueryEl.value = item.address;
+        }
+        setStatus(`이동 및 선택 구역: ${item.address || `${latNum.toFixed(6)}, ${lngNum.toFixed(6)}`} (${radNum}m)`);
+    }
+
+    function renderPanelListOnMap(listData, options = {}) {
+        if (!map || !listData) return;
+        const preserveViewport = options.preserveViewport !== false;
+        const preferPayloadActiveId = Boolean(options.preferPayloadActiveId);
+        const shouldPanToActive = Boolean(options.shouldPanToActive || listData.shouldPanToActive);
+
+        clearListOverlays();
+        hideActiveEditorOverlays();
+
+        const items = Array.isArray(listData.items) ? listData.items : [];
+        if (items.length === 0) {
+            currentActiveId = null;
+            isDraftNewMode = false;
+            selectedLat = null;
+            selectedLng = null;
+            latInputEl.value = "";
+            lngInputEl.value = "";
+            setStatus("등록된 비행구역이 없습니다. 지도를 클릭하거나 검색하세요.");
+            return;
+        }
+
+        const activeId = preferPayloadActiveId
+            ? (listData.activeId || items[0].id)
+            : (currentActiveId || listData.activeId || items[0].id);
+        currentActiveId = activeId;
+
+        if (!items.some((it) => it.id === currentActiveId) && !isDraftNewMode) {
+            currentActiveId = items[0].id;
+        }
+
+        const bounds = new kakao.maps.LatLngBounds();
+        let validCount = 0;
+        let activePos = null;
+
+        items.forEach((item) => {
+            const latNum = Number(item.lat);
+            const lngNum = Number(item.lng);
+            if (!Number.isFinite(latNum) || !Number.isFinite(lngNum)) return;
+
+            const radNum = snapRadius10m(item.radius);
+            const isSelected = !isDraftNewMode && item.id === currentActiveId;
+            const pos = new kakao.maps.LatLng(latNum, lngNum);
+
+            const m = new kakao.maps.Marker({
+                position: pos,
+                map: isSelected ? null : map,
+                draggable: false,
+                zIndex: 4
+            });
+
+            const c = new kakao.maps.Circle({
+                center: pos,
+                radius: radNum,
+                strokeWeight: isSelected ? 3 : 2,
+                strokeColor: isSelected ? "#d32f2f" : "#00897b",
+                strokeOpacity: isSelected ? 0.95 : 0.85,
+                strokeStyle: isSelected ? "solid" : "shortdash",
+                fillColor: isSelected ? "#ef5350" : "#26a69a",
+                fillOpacity: isSelected ? 0.25 : 0.16,
+                zIndex: isSelected ? 3 : 2,
+                map
+            });
+
+            const entry = {
+                id: item.id,
+                address: item.address || "",
+                lat: latNum,
+                lng: lngNum,
+                radius: radNum,
+                marker: m,
+                pinnedMarker: null,
+                circle: c
+            };
+
+            kakao.maps.event.addListener(m, "click", () => {
+                suppressNextMapClick = true;
+                setTimeout(() => {
+                    suppressNextMapClick = false;
+                }, 60);
+                selectExistingAreaEntry(item, false);
+            });
+
+            kakao.maps.event.addListener(c, "click", () => {
+                if (isDraggingCenterMarker || isDraggingRadiusHandle || isDraggingCircleBody || suppressNextMapClick) return;
+                suppressNextMapClick = true;
+                setTimeout(() => {
+                    suppressNextMapClick = false;
+                }, 60);
+
+                selectExistingAreaEntry(item, false);
+            });
+
+            listMarkers.push(m);
+            listCircles.push(c);
+            listEntries.push(entry);
+            bounds.extend(pos);
+            validCount += 1;
+
+            if (isSelected) {
+                activePos = pos;
+                selectedLat = latNum;
+                selectedLng = lngNum;
+                latInputEl.value = latNum.toFixed(6);
+                lngInputEl.value = lngNum.toFixed(6);
+                radiusInputEl.value = String(radNum);
+                if (item.address) {
+                    placeQueryEl.value = item.address;
+                }
+                updateInputsAndCircle(latNum, lngNum, radNum, false, item.id, false);
+            }
+        });
+
+        refreshPinnedActiveMarkers();
+
+        if (isDraftNewMode && Number.isFinite(draftLat) && Number.isFinite(draftLng)) {
+            updateInputsAndCircle(draftLat, draftLng, draftRadius, false, currentActiveId, true);
+        } else {
+            syncSaveButtonVisibility();
+        }
+
+        if (shouldPanToActive && activePos) {
+            map.panTo(activePos);
+        } else if (validCount > 0 && !preserveViewport && !hasInitialViewportFitted) {
+            hasInitialViewportFitted = true;
+            if (validCount === 1 && activePos) {
+                map.setCenter(activePos);
+            } else {
+                map.setBounds(bounds);
+            }
+        }
+
+        setStatus(`패널 리스트 ${validCount}/${items.length}개 동기화 완료`);
+    }
+
+    async function searchPlace(query) {
+        const q = (query || "").trim();
+        if (!q) return;
+
+        // 장소명 검색 → 결과 없으면 주소 검색 (결과 형식은 REST API와 같음)
+        const searches = [
+            (cb) => getKakaoPlaces().keywordSearch(q, cb),
+            (cb) => getKakaoGeocoder().addressSearch(q, cb),
+        ];
+
+        hideSearchResults();
+        for (const search of searches) {
+            let docs;
+            try {
+                docs = await kakaoServiceCall(search);
+            } catch (err) {
+                setStatus(`검색 요청 실패: ${err.message}`);
+                return;
+            }
+            if (docs.length === 1) {
+                moveToSearchResult(docs[0], q);
+                return;
+            }
+            if (docs.length > 1) {
+                // 같은 이름의 장소가 여러 곳이면 목록에서 고르게 한다
+                showSearchResults(docs, q);
+                setStatus(`"${q}" 검색 결과 ${docs.length}곳 — 목록에서 장소를 선택하세요.`);
+                return;
+            }
+        }
+
+        setStatus("검색 결과를 찾지 못했습니다.");
+    }
+
+    const searchResultsEl = document.getElementById("searchResults");
+
+    function hideSearchResults() {
+        searchResultsEl.classList.remove("show");
+        searchResultsEl.replaceChildren();
+    }
+
+    function moveToSearchResult(doc, query) {
+        updateInputsAndCircle(Number(doc.y), Number(doc.x), getRadiusMeters(), true, currentActiveId, true);
+        refreshPinnedActiveMarkers();
+        setStatus(`이동 완료: ${doc.place_name || doc.address_name || query}`);
+    }
+
+    function showSearchResults(docs, query) {
+        const head = document.createElement("div");
+        head.className = "result-head";
+        const headText = document.createElement("span");
+        headText.textContent = `검색 결과 ${docs.length}곳`;
+        const closeBtn = document.createElement("button");
+        closeBtn.type = "button";
+        closeBtn.textContent = "×";
+        closeBtn.title = "목록 닫기";
+        closeBtn.addEventListener("click", hideSearchResults);
+        head.append(headText, closeBtn);
+
+        const items = docs.map((doc) => {
+            const item = document.createElement("button");
+            item.type = "button";
+            item.className = "result-item";
+
+            const name = document.createElement("div");
+            name.className = "result-name";
+            name.textContent = doc.place_name || doc.address_name || query;
+            const category = (doc.category_name || "").split(">").pop().trim();
+            if (category) {
+                const cat = document.createElement("span");
+                cat.className = "result-cat";
+                cat.textContent = category;
+                name.append(cat);
+            }
+
+            const addr = document.createElement("div");
+            addr.className = "result-addr";
+            addr.textContent = doc.road_address_name || doc.address_name || "";
+
+            item.append(name, addr);
+            item.addEventListener("click", () => {
+                searchResultsEl.querySelectorAll(".result-item").forEach((el) => el.classList.remove("selected"));
+                item.classList.add("selected");
+                moveToSearchResult(doc, query);
+            });
+            return item;
+        });
+
+        searchResultsEl.replaceChildren(head, ...items);
+        searchResultsEl.classList.add("show");
+    }
+
+
+    window.addEventListener("message", (event) => {
+        const data = event.data;
+        if (!data || data.type !== "DRONE_MAP_SYNC_LIST" || !data.payload) return;
+        if (isSavingInProgress) return;
+        isDraftNewMode = false;
+        renderPanelListOnMap(data.payload, {
+            preserveViewport: true,
+            preferPayloadActiveId: true,
+            shouldPanToActive: Boolean(data.payload.shouldPanToActive)
+        });
+    });
+
+    kakao.maps.load(() => {
+        const container = document.getElementById("map");
+        map = new kakao.maps.Map(container, {
+            center: new kakao.maps.LatLng(DEFAULT_LAT, DEFAULT_LNG),
+            level: 4
+        });
+
+        container.addEventListener("mousemove", (e) => {
+            if (isDraggingCenterMarker) {
+                syncCenterFromMarker(false);
+            } else if (isDraggingRadiusHandle) {
+                updateRadiusFromClientXY(e.clientX, e.clientY, false);
+            } else if (isDraggingCircleBody) {
+                updateCircleDragFromClientXY(e.clientX, e.clientY, false);
+            }
+        });
+        container.addEventListener("pointermove", (e) => {
+            if (isDraggingCenterMarker) {
+                syncCenterFromMarker(false);
+            } else if (isDraggingRadiusHandle) {
+                updateRadiusFromClientXY(e.clientX, e.clientY, false);
+            } else if (isDraggingCircleBody) {
+                updateCircleDragFromClientXY(e.clientX, e.clientY, false);
+            }
+        });
+        window.addEventListener("mouseup", (e) => {
+            if (isDraggingRadiusHandle) {
+                updateRadiusFromClientXY(e.clientX, e.clientY, true);
+                setTimeout(() => {
+                    isDraggingRadiusHandle = false;
+                    suppressNextMapClick = false;
+                }, 60);
+            } else if (isDraggingCircleBody) {
+                updateCircleDragFromClientXY(e.clientX, e.clientY, circleDragMoved);
+                isDraggingCircleBody = false;
+                circleDragStartLatLng = null;
+                circleDragOrigCenter = null;
+                if (map && typeof map.setDraggable === "function") {
+                    map.setDraggable(prevMapDraggable);
+                }
+                setTimeout(() => {
+                    circleDragMoved = false;
+                    suppressNextMapClick = false;
+                }, 60);
+            }
+        });
+
+        requestListFromPanel("초기 리스트 불러오는 중...", false);
+
+        const handleMapClickAt = (latlng) => {
+            if (isDraggingCenterMarker || isDraggingRadiusHandle || isDraggingCircleBody || suppressNextMapClick) return;
+            updateInputsAndCircle(latlng.getLat(), latlng.getLng(), getRadiusMeters(), false, currentActiveId, true);
+            refreshPinnedActiveMarkers();
+            setStatus("클릭 위치로 새 원 지정 완료 (기존 수정 원 파랑 아이콘 유지, '저장' 버튼 표시)");
+        };
+
+        kakao.maps.event.addListener(map, "click", (mouseEvent) => handleMapClickAt(mouseEvent.latLng));
+
+        // ===== 공역(비행금지·제한구역) 표시: 브이월드 WFS =====
+        const AIRSPACE_LAYERS = {
+            lt_c_aisprhc: { name: "비행금지구역", color: "#d32f2f" },
+            lt_c_aisresc: { name: "비행제한구역", color: "#f57c00" },
+            lt_c_aisctrc: { name: "관제권", color: "#7b1fa2" },
+            lt_c_aisdngc: { name: "위험구역", color: "#8d0000" },
+            lt_c_aisaltc: { name: "경계구역", color: "#fbc02d" },
+            lt_c_aisatzc: { name: "비행장교통구역", color: "#546e7a" },
+            lt_c_aisuac: { name: "초경량비행장치공역", color: "#2e7d32" },
+            lt_c_aisdronezone: { name: "드론시범사업구역", color: "#00897b" },
+        };
+        // 브이월드는 한 요청에 레이어 최대 4개
+        const AIRSPACE_LAYER_BATCHES = [
+            ["lt_c_aisprhc", "lt_c_aisresc", "lt_c_aisctrc", "lt_c_aisdngc"],
+            ["lt_c_aisaltc", "lt_c_aisatzc", "lt_c_aisuac", "lt_c_aisdronezone"],
+        ];
+        const AIRSPACE_MAX_LEVEL = 9; // 이보다 축소하면 조회하지 않음 (범위가 넓어 느려짐)
+        const EARTH_R = 6378137;
+
+        const airspaceToggleEl = document.getElementById("airspaceToggle");
+        const airspaceStatusEl = document.getElementById("airspaceStatus");
+        // 키·도메인은 config.local.js에서 읽고, 비어 있으면 예전에 입력칸으로 저장해 둔 값을 쓴다
+        const mapConfig = window.DRONE_MAP_CONFIG || {};
+        const VWORLD_KEY = (mapConfig.vworldKey || localStorage.getItem("vworldKey") || "").trim();
+        const VWORLD_DOMAIN = (mapConfig.vworldDomain || localStorage.getItem("vworldDomain") || "http://localhost:8080").trim();
+        const airspaceLegendEl = document.getElementById("airspaceLegend");
+        let airspacePolygons = [];
+        let airspaceRequestSeq = 0;
+        let airspaceIdleTimer = null;
+        let lastAirspaceBboxKey = "";
+
+        // 종류별 표시 여부 (기본: 모두 표시). 체크를 바꿔도 다시 조회하지 않고 보이기/숨기기만 한다
+        const savedLayers = JSON.parse(localStorage.getItem("airspaceLayers") || "null");
+        const enabledAirspaceLayers = new Set(Array.isArray(savedLayers) ? savedLayers : Object.keys(AIRSPACE_LAYERS));
+
+        const countVisibleAirspace = () =>
+            airspacePolygons.filter((entry) => enabledAirspaceLayers.has(entry.layerId)).length;
+
+        airspaceLegendEl.replaceChildren(
+            ...Object.entries(AIRSPACE_LAYERS).map(([layerId, { name, color }]) => {
+                const label = document.createElement("label");
+                const checkbox = document.createElement("input");
+                checkbox.type = "checkbox";
+                checkbox.checked = enabledAirspaceLayers.has(layerId);
+                checkbox.addEventListener("change", () => {
+                    if (checkbox.checked) enabledAirspaceLayers.add(layerId);
+                    else enabledAirspaceLayers.delete(layerId);
+                    localStorage.setItem("airspaceLayers", JSON.stringify([...enabledAirspaceLayers]));
+                    airspacePolygons
+                        .filter((entry) => entry.layerId === layerId)
+                        .forEach((entry) => entry.polygon.setMap(checkbox.checked ? map : null));
+                    if (airspacePolygons.length) setAirspaceStatus(`공역 ${countVisibleAirspace()}개 표시 중`);
+                });
+                const swatch = document.createElement("span");
+                swatch.className = "swatch";
+                swatch.style.setProperty("--c", color);
+                label.append(checkbox, swatch, name);
+                return label;
+            })
+        );
+
+        airspaceToggleEl.checked = localStorage.getItem("airspaceOn") === "1";
+        if (airspaceToggleEl.checked) document.getElementById("airspaceBox").open = true;
+
+        const setAirspaceStatus = (msg) => {
+            airspaceStatusEl.textContent = msg;
+        };
+
+        // 위경도 ↔ 웹메르카토르(EPSG:900913) 변환. 브이월드 기본 좌표계로 받아 축 순서 혼동을 피한다
+        const toMercator = (lat, lng) => [
+            (lng * Math.PI / 180) * EARTH_R,
+            Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI / 180) / 2)) * EARTH_R,
+        ];
+        const fromMercator = (x, y) => new kakao.maps.LatLng(
+            (2 * Math.atan(Math.exp(y / EARTH_R)) - Math.PI / 2) * 180 / Math.PI,
+            (x / EARTH_R) * 180 / Math.PI
+        );
+
+        const clearAirspace = () => {
+            airspacePolygons.forEach((entry) => entry.polygon.setMap(null));
+            airspacePolygons = [];
+            lastAirspaceBboxKey = "";
+        };
+
+        // CORS 허용 여부가 확인되지 않아 드론원스탑과 같은 JSONP 방식으로 받는다
+        const fetchWfsJsonp = (params) => new Promise((resolve, reject) => {
+            const callbackName = `vworldWfsCb_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
+            const script = document.createElement("script");
+            const cleanup = () => {
+                delete window[callbackName];
+                script.remove();
+            };
+            const timer = setTimeout(() => {
+                cleanup();
+                reject(new Error("응답 시간 초과"));
+            }, 15000);
+            window[callbackName] = (data) => {
+                clearTimeout(timer);
+                cleanup();
+                resolve(data);
+            };
+            const query = new URLSearchParams({
+                ...params,
+                output: "text/javascript",
+                format_options: `callback:${callbackName}`,
+            });
+            script.src = `https://api.vworld.kr/req/wfs?${query.toString()}`;
+            script.onerror = () => {
+                clearTimeout(timer);
+                cleanup();
+                reject(new Error("요청 실패"));
+            };
+            document.head.appendChild(script);
+        });
+
+        const polygonRingsOf = (geometry) => {
+            if (!geometry) return [];
+            if (geometry.type === "Polygon") return [geometry.coordinates];
+            if (geometry.type === "MultiPolygon") return geometry.coordinates;
+            return [];
+        };
+
+        const drawAirspaceFeature = (feature) => {
+            const layerId = String(feature.id || "").split(".")[0];
+            const style = AIRSPACE_LAYERS[layerId];
+            if (!style) return;
+            polygonRingsOf(feature.geometry).forEach((rings) => {
+                const path = rings.map((ring) => ring.map(([x, y]) => fromMercator(x, y)));
+                const polygon = new kakao.maps.Polygon({
+                    map: enabledAirspaceLayers.has(layerId) ? map : null,
+                    path,
+                    strokeWeight: 1.5,
+                    strokeColor: style.color,
+                    strokeOpacity: 0.9,
+                    fillColor: style.color,
+                    fillOpacity: 0.12,
+                    zIndex: 1,
+                });
+                // 공역 위를 클릭해도 일반 지도 클릭처럼 새 원을 지정한다
+                kakao.maps.event.addListener(polygon, "click", (mouseEvent) => handleMapClickAt(mouseEvent.latLng));
+                airspacePolygons.push({ layerId, polygon });
+            });
+        };
+
+        const loadAirspace = async () => {
+            if (!airspaceToggleEl.checked) return;
+            const key = VWORLD_KEY;
+            const domain = VWORLD_DOMAIN;
+            if (!key) {
+                setAirspaceStatus("kakao-map-node 폴더의 config.local.js에 브이월드 인증키를 넣어 주세요.");
+                return;
+            }
+            if (map.getLevel() > AIRSPACE_MAX_LEVEL) {
+                clearAirspace();
+                setAirspaceStatus("지도를 더 확대하면 공역이 표시됩니다.");
+                return;
+            }
+
+            const bounds = map.getBounds();
+            const sw = bounds.getSouthWest();
+            const ne = bounds.getNorthEast();
+            const [xmin, ymin] = toMercator(sw.getLat(), sw.getLng());
+            const [xmax, ymax] = toMercator(ne.getLat(), ne.getLng());
+            const bbox = [xmin, ymin, xmax, ymax].map((v) => Math.round(v)).join(",");
+            if (bbox === lastAirspaceBboxKey) return;
+
+            const seq = ++airspaceRequestSeq;
+            setAirspaceStatus("공역 불러오는 중...");
+            try {
+                const results = await Promise.all(
+                    AIRSPACE_LAYER_BATCHES.map((layers) =>
+                        fetchWfsJsonp({
+                            service: "WFS",
+                            version: "1.1.0",
+                            request: "GetFeature",
+                            key,
+                            domain,
+                            typename: layers.join(","),
+                            bbox,
+                            srsname: "EPSG:900913",
+                            maxfeatures: "1000",
+                        })
+                    )
+                );
+                if (seq !== airspaceRequestSeq) return; // 더 최근 요청이 있으면 버린다
+
+                const errorResult = results.find((r) => !r || !Array.isArray(r.features));
+                if (errorResult) {
+                    const detail = errorResult?.response?.error?.text || errorResult?.response?.status || "";
+                    setAirspaceStatus(`공역 조회 실패: 인증키·도메인을 확인해 주세요. ${detail}`.trim());
+                    return;
+                }
+
+                clearAirspace();
+                lastAirspaceBboxKey = bbox;
+                results.forEach((r) => r.features.forEach(drawAirspaceFeature));
+                setAirspaceStatus(`공역 ${countVisibleAirspace()}개 표시 중`);
+            } catch (err) {
+                if (seq !== airspaceRequestSeq) return;
+                setAirspaceStatus(`공역 조회 실패: ${err.message}. 인증키·도메인을 확인해 주세요.`);
+            }
+        };
+
+        const scheduleAirspaceLoad = () => {
+            if (airspaceIdleTimer) clearTimeout(airspaceIdleTimer);
+            airspaceIdleTimer = setTimeout(loadAirspace, 400);
+        };
+
+        kakao.maps.event.addListener(map, "idle", scheduleAirspaceLoad);
+
+        airspaceToggleEl.addEventListener("change", () => {
+            localStorage.setItem("airspaceOn", airspaceToggleEl.checked ? "1" : "0");
+            if (airspaceToggleEl.checked) {
+                lastAirspaceBboxKey = "";
+                loadAirspace();
+            } else {
+                airspaceRequestSeq += 1;
+                clearAirspace();
+                setAirspaceStatus("");
+            }
+        });
+        loadAirspace();
+
+        // 입력 중에는 칸 값을 고치지 않고 원만 미리 보여준다 (매 글자마다 값을 바꾸면 "350" 같은 숫자를 칠 수 없음)
+        radiusInputEl.addEventListener("input", () => {
+            const { lat, lng } = getFixedCircleCenter();
+            const typed = Number(radiusInputEl.value);
+            if (!Number.isFinite(lat) || !Number.isFinite(lng) || !(typed > 0)) return;
+            applyLiveRadius(typed, false);
+            setStatus(`반경 입력 중: ${snapRadius10m(typed)}m (Enter 또는 다른 곳 클릭 시 적용)`);
+        });
+
+        // 입력 완료(Enter·포커스 이동): 10m 단위로 맞추고 저장
+        const commitRadiusInput = () => {
+            const { lat, lng } = getFixedCircleCenter();
+            const rad = getRadiusMeters();
+            if (Number.isFinite(lat) && Number.isFinite(lng)) {
+                applyLiveRadius(rad, true);
+                setStatus(`반경 변경됨: ${rad}m`);
+            } else {
+                radiusInputEl.value = String(rad);
+            }
+        };
+        radiusInputEl.addEventListener("change", commitRadiusInput);
+        radiusInputEl.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") {
+                e.preventDefault();
+                radiusInputEl.blur();
+            }
+        });
+
+        searchBtnEl.addEventListener("click", () => searchPlace(placeQueryEl.value));
+        placeQueryEl.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") {
+                e.preventDefault();
+                searchPlace(placeQueryEl.value);
+            }
+        });
+
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+# 이 PC 전용 키 설정 (브이월드 인증키)
+config.local.js
+# 수정 전 백업본 (카카오 REST 키 포함)
+index.html.bak
+# IDE 설정
+.idea/
