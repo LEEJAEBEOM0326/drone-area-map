@@ -248,6 +248,167 @@
             margin: 4px 0 0 0;
             line-height: 1.35;
         }
+        /* 처음 들어왔을 때 가운데에서 검색을 안내하는 팝업. 검색 후에는 왼쪽 패널로 자리를 옮긴다 */
+        .intro-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.45);
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .intro-overlay.hidden {
+            display: none;
+        }
+        .intro-modal {
+            width: min(420px, calc(100% - 32px));
+            background: #fff;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 10px 34px rgba(0, 0, 0, 0.32);
+            transform-origin: top left;
+        }
+        .intro-view.hidden {
+            display: none;
+        }
+        .intro-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: #0d47a1;
+            margin-bottom: 6px;
+        }
+        .intro-desc {
+            font-size: 12px;
+            color: #607d8b;
+            margin-bottom: 14px;
+            line-height: 1.4;
+        }
+        .intro-choice-btn {
+            display: block;
+            width: 100%;
+            margin-top: 10px;
+            padding: 12px 14px;
+            font-size: 13px;
+            font-weight: 600;
+            text-align: left;
+            background-color: #e3f2fd;
+            color: #0d47a1;
+            border: 1px solid #90caf9;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        .intro-choice-btn:hover {
+            background-color: #bbdefb;
+        }
+        .intro-choice-btn-alt {
+            background-color: #fafafa;
+            color: #455a64;
+            border: 1px solid #e0e0e0;
+        }
+        .intro-choice-btn-alt:hover {
+            background-color: #eceff1;
+        }
+        .intro-back-btn {
+            display: block;
+            width: auto;
+            margin: 0 0 8px 0;
+            padding: 2px 0;
+            background: none;
+            border: none;
+            color: #78909c;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        .intro-back-btn.hidden {
+            display: none;
+        }
+        .intro-skip-btn {
+            display: block;
+            width: 100%;
+            margin-top: 12px;
+            padding: 0;
+            background: none;
+            border: none;
+            color: #78909c;
+            font-size: 12px;
+            text-decoration: underline;
+            cursor: pointer;
+        }
+        /* 가운데 팝업이 떠 있는 동안에는 왼쪽 패널을 아예 숨겨, "도착"하는 순간에만 나타나게 한다 */
+        .panel.panel-hidden-for-intro {
+            opacity: 0;
+            pointer-events: none;
+        }
+        /* 가운데 팝업이 왼쪽 패널로 빨려 들어간 순간, 패널이 서서히 나타나며 살짝 튀고 반짝인다 */
+        @keyframes panelArrivePop {
+            0% {
+                opacity: 0;
+                transform: scale(0.92);
+                box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+                border-color: #90caf9;
+            }
+            45% {
+                opacity: 1;
+                transform: scale(1.04);
+                box-shadow: 0 0 0 4px rgba(25, 118, 210, 0.35), 0 4px 14px rgba(0, 0, 0, 0.16);
+                border-color: #1976d2;
+            }
+            100% {
+                opacity: 1;
+                transform: scale(1);
+                box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+                border-color: #90caf9;
+            }
+        }
+        .panel.panel-arrive-pop {
+            animation: panelArrivePop 0.5s ease-out;
+        }
+        /* 지도 패널에 뿌려주는 저장된 목록 */
+        .saved-list-onmap-box {
+            margin-top: 8px;
+            border-top: 1px solid #e0e0e0;
+            padding-top: 6px;
+        }
+        .saved-list-onmap-box summary {
+            cursor: pointer;
+            font-weight: bold;
+            color: #0d47a1;
+            font-size: 12px;
+        }
+        .saved-list-onmap-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 2px;
+            font-size: 11px;
+        }
+        .saved-list-onmap-item + .saved-list-onmap-item {
+            border-top: 1px solid #eceff1;
+        }
+        .saved-list-onmap-title {
+            flex: 1;
+            min-width: 0;
+            word-break: break-all;
+        }
+        .saved-list-onmap-load {
+            width: auto;
+            margin-top: 0;
+            padding: 3px 8px;
+            font-size: 11px;
+            background-color: #e3f2fd;
+            color: #0d47a1;
+            border: 1px solid #90caf9;
+            white-space: nowrap;
+        }
+        .saved-list-onmap-load:hover {
+            background-color: #bbdefb;
+        }
+        .saved-list-onmap-empty {
+            font-size: 11px;
+            color: #90a4ae;
+            padding: 4px 2px;
+        }
         .status {
             margin-top: 6px;
             font-size: 11px;
@@ -307,6 +468,34 @@
     </style>
 </head>
 <body>
+<div class="intro-overlay hidden" id="introOverlay">
+    <div class="intro-modal">
+        <!-- 1) 저장된 목록이 있을 때만 먼저 보여주는 선택 화면 -->
+        <div class="intro-view" id="introViewChoice">
+            <div class="intro-title">🗺️ 비행구역을 어떻게 고르실까요?</div>
+            <div class="intro-desc">저장해 둔 목록을 불러오거나, 새로 지도에서 검색할 수 있습니다.</div>
+            <button type="button" id="introChoiceSavedBtn" class="intro-choice-btn">📁 저장된 목록에서 고르기<span id="introChoiceSavedCount"></span></button>
+            <button type="button" id="introChoiceSearchBtn" class="intro-choice-btn intro-choice-btn-alt">🔍 새로 지도 검색하기</button>
+        </div>
+
+        <!-- 2) 저장된 목록 중 하나를 고르는 화면 -->
+        <div class="intro-view hidden" id="introViewList">
+            <button type="button" id="introListBackBtn" class="intro-back-btn">← 뒤로</button>
+            <div class="intro-title">📁 저장된 목록에서 고르기</div>
+            <div id="introSavedLists"></div>
+        </div>
+
+        <!-- 3) 새로 검색하는 화면 (패널의 검색창을 그대로 옮겨와 보여준다) -->
+        <div class="intro-view hidden" id="introViewSearch">
+            <button type="button" id="introSearchBackBtn" class="intro-back-btn hidden">← 뒤로</button>
+            <div class="intro-title">🔍 먼저 비행하실 위치를 검색해 주세요</div>
+            <div class="intro-desc">검색 후 위치를 선택하면, 이 검색창이 왼쪽 패널로 옮겨집니다.</div>
+            <div id="introSearchHost"></div>
+        </div>
+
+        <button type="button" id="introSkipBtn" class="intro-skip-btn">지도를 직접 보면서 고를게요 →</button>
+    </div>
+</div>
 <div class="wrap">
     <div class="panel" id="mapPanel">
         <div class="panel-header">
@@ -315,11 +504,18 @@
         </div>
         <div class="panel-body">
 
-        <div class="row">
-            <input type="text" id="placeQuery" placeholder="장소 또는 주소 검색 (예: 전곡항)" />
-            <button type="button" id="searchBtn" class="btn-search">검색</button>
+        <div id="searchBox">
+            <div class="row">
+                <input type="text" id="placeQuery" placeholder="장소 또는 주소 검색 (예: 전곡항)" />
+                <button type="button" id="searchBtn" class="btn-search">검색</button>
+            </div>
+            <div id="searchResults" class="search-results"></div>
         </div>
-        <div id="searchResults" class="search-results"></div>
+
+        <details class="saved-list-onmap-box" id="savedListBox">
+            <summary>📁 저장된 목록 불러오기<span id="savedListOnMapCount"></span></summary>
+            <div id="savedListsOnMap" class="saved-list-onmap"></div>
+        </details>
 
         <div class="row">
             <div>
@@ -601,14 +797,16 @@
         return false;
     }
 
-    function requestListFromPanel(reasonText = "리스트 동기화 요청 중...", preserveViewport = true) {
+    function requestListFromPanel(reasonText = "리스트 동기화 요청 중...", preserveViewport = true, isInitialLoad = false) {
         setStatus(reasonText);
         sendToExtensionMessage("MAP_SITE_REQUEST_LIST", {}, (err, res) => {
             if (err) {
                 setStatus(`동기화 연결 실패: ${err.message}`);
+                if (isInitialLoad) showIntroOverlay();
                 return;
             }
-            if (res && res.listData) {
+            const items = res && res.listData && Array.isArray(res.listData.items) ? res.listData.items : [];
+            if (items.length > 0) {
                 renderPanelListOnMap(res.listData, {
                     preserveViewport,
                     preferPayloadActiveId: true
@@ -624,8 +822,199 @@
                 lngInputEl.value = "";
                 setStatus("등록된 비행구역이 없습니다. 지도를 클릭하거나 검색하세요.");
             }
+            // 처음 열었고 저장된 구역이 하나도 없을 때만, 검색을 안내하는 가운데 팝업을 띄운다
+            if (isInitialLoad && items.length === 0) showIntroOverlay();
         });
     }
+
+    // ===== 저장된 목록 불러오기 (지도 쪽 공통 로직) =====
+    // 패널의 "저장된 목록" 박스와, 처음 들어왔을 때 뜨는 가운데 팝업 둘 다 이 함수들을 같이 쓴다
+    function requestSavedListsFromPanel(onDone) {
+        sendToExtensionMessage("MAP_SITE_REQUEST_SAVED_LISTS", {}, (err, res) => {
+            const savedLists = !err && Array.isArray(res?.savedLists) ? res.savedLists : [];
+            if (!err) renderSavedListsOnMap(savedLists); // 패널 쪽 "저장된 목록" 박스는 항상 최신으로 갱신
+            if (typeof onDone === "function") onDone(err, savedLists);
+        });
+    }
+
+    function renderSavedListsOnMap(savedLists) {
+        const countEl = document.getElementById("savedListOnMapCount");
+        if (countEl) countEl.textContent = savedLists.length > 0 ? ` (${savedLists.length})` : "";
+        renderSavedListRows(document.getElementById("savedListsOnMap"), savedLists, () => {});
+    }
+
+    // 저장된 목록 행들을 그려 넣는다. afterLoad는 불러오기 성공 뒤 추가로 할 일(예: 팝업 닫기)
+    function renderSavedListRows(wrapEl, savedLists, afterLoad) {
+        if (!wrapEl) return;
+        wrapEl.innerHTML = "";
+
+        if (savedLists.length === 0) {
+            const emptyEl = document.createElement("div");
+            emptyEl.className = "saved-list-onmap-empty";
+            emptyEl.textContent = "저장된 목록이 없습니다. 패널에서 구역을 모은 뒤 이름 붙여 저장해 보세요.";
+            wrapEl.appendChild(emptyEl);
+            return;
+        }
+
+        savedLists.forEach((entry) => {
+            const row = document.createElement("div");
+            row.className = "saved-list-onmap-item";
+
+            const titleEl = document.createElement("div");
+            titleEl.className = "saved-list-onmap-title";
+            titleEl.textContent = `${entry.title} (${entry.count}개)`;
+
+            const loadBtn = document.createElement("button");
+            loadBtn.type = "button";
+            loadBtn.className = "saved-list-onmap-load";
+            loadBtn.textContent = "불러오기";
+            loadBtn.addEventListener("click", () => {
+                if (listEntries.length > 0 && !confirm(`지금 지도 위 목록을 지우고 "${entry.title}" 목록을 불러올까요?`)) {
+                    return;
+                }
+                setStatus(`"${entry.title}" 불러오는 중...`);
+                sendToExtensionMessage("MAP_SITE_LOAD_SAVED_LIST", { id: entry.id }, (err2, res2) => {
+                    if (err2) {
+                        setStatus(`불러오기 실패: ${err2.message}`);
+                        return;
+                    }
+                    if (res2 && res2.listData) {
+                        renderPanelListOnMap(res2.listData, { preserveViewport: true, preferPayloadActiveId: true });
+                        // 이미 한 번 화면을 맞춘 뒤라 preserveViewport로는 자동으로 안 맞춰지므로, 불러온 구역이 보이도록 직접 맞춘다
+                        const loadedItems = Array.isArray(res2.listData.items) ? res2.listData.items : [];
+                        if (loadedItems.length === 1) {
+                            map.setCenter(new kakao.maps.LatLng(loadedItems[0].lat, loadedItems[0].lng));
+                        } else if (loadedItems.length > 1) {
+                            const bounds = new kakao.maps.LatLngBounds();
+                            loadedItems.forEach((it) => bounds.extend(new kakao.maps.LatLng(it.lat, it.lng)));
+                            map.setBounds(bounds);
+                        }
+                        setStatus(`"${entry.title}" 불러오기 완료 (${res2.listData.items.length}개)`);
+                        afterLoad();
+                    } else {
+                        setStatus(`불러오기 실패: ${res2?.error || "알 수 없는 오류"}`);
+                    }
+                });
+            });
+
+            row.appendChild(titleEl);
+            row.appendChild(loadBtn);
+            wrapEl.appendChild(row);
+        });
+    }
+
+    document.getElementById("savedListBox")?.addEventListener("toggle", (e) => {
+        if (e.target.open) requestSavedListsFromPanel();
+    });
+
+    // ===== 처음 들어왔을 때 가운데 팝업: 저장된 목록 있으면 먼저 선택지, 없으면 바로 검색 안내 =====
+    // 검색창(#searchBox)을 패널 밖으로 옮겨 팝업 안에 보여주다가, 위치를 고르면 모션과 함께 다시 패널로 되돌린다
+    const introOverlayEl = document.getElementById("introOverlay");
+    const introModalEl = introOverlayEl?.querySelector(".intro-modal") || null;
+    const introSearchHostEl = document.getElementById("introSearchHost");
+    const introSkipBtnEl = document.getElementById("introSkipBtn");
+    const introChoiceSavedBtnEl = document.getElementById("introChoiceSavedBtn");
+    const introChoiceSavedCountEl = document.getElementById("introChoiceSavedCount");
+    const introChoiceSearchBtnEl = document.getElementById("introChoiceSearchBtn");
+    const introListBackBtnEl = document.getElementById("introListBackBtn");
+    const introSearchBackBtnEl = document.getElementById("introSearchBackBtn");
+    const searchBoxEl = document.getElementById("searchBox");
+    const searchBoxOriginalParent = searchBoxEl ? searchBoxEl.parentElement : null;
+    const searchBoxOriginalNextSibling = searchBoxEl ? searchBoxEl.nextSibling : null;
+    let introShown = false;
+    let introHasChoice = false; // 이번에 뜬 팝업이 "선택 화면"으로 시작했는지 (저장된 목록이 있었는지)
+
+    function showIntroView(viewId) {
+        ["introViewChoice", "introViewList", "introViewSearch"].forEach((id) => {
+            document.getElementById(id)?.classList.toggle("hidden", id !== viewId);
+        });
+    }
+
+    function enterIntroSearchView() {
+        showIntroView("introViewSearch");
+        introSearchBackBtnEl?.classList.toggle("hidden", !introHasChoice);
+        if (searchBoxEl && introSearchHostEl && searchBoxEl.parentElement !== introSearchHostEl) {
+            introSearchHostEl.appendChild(searchBoxEl);
+        }
+        placeQueryEl?.focus();
+    }
+
+    function enterIntroListView() {
+        showIntroView("introViewList");
+        requestSavedListsFromPanel((err, savedLists) => {
+            renderSavedListRows(document.getElementById("introSavedLists"), err ? [] : savedLists, hideIntroOverlay);
+        });
+    }
+
+    function showIntroOverlay() {
+        if (introShown || !introOverlayEl || !searchBoxEl || !introSearchHostEl) return;
+        introShown = true;
+        introOverlayEl.classList.remove("hidden");
+        // 팝업이 떠 있는 동안에는 왼쪽 패널을 숨겨서, 나중에 "도착"하는 순간에만 나타나게 한다
+        mapPanelEl?.classList.add("panel-hidden-for-intro");
+        // 저장된 목록이 있으면 먼저 "불러올지 / 새로 검색할지" 선택지를 보여주고, 없으면 바로 검색 화면으로 간다
+        requestSavedListsFromPanel((err, savedLists) => {
+            introHasChoice = !err && savedLists.length > 0;
+            if (introHasChoice) {
+                if (introChoiceSavedCountEl) introChoiceSavedCountEl.textContent = ` (${savedLists.length})`;
+                showIntroView("introViewChoice");
+            } else {
+                enterIntroSearchView();
+            }
+        });
+    }
+
+    // 팝업이 가운데에서 왼쪽 패널 쪽으로 쏙 빨려 들어가는 모션. 끝나면 onComplete 실행
+    function playIntroExitAnimation(onComplete) {
+        if (!introModalEl || !mapPanelEl) {
+            onComplete();
+            return;
+        }
+        const fromRect = introModalEl.getBoundingClientRect();
+        const toRect = mapPanelEl.getBoundingClientRect();
+        const dx = toRect.left - fromRect.left;
+        const dy = toRect.top - fromRect.top;
+        introModalEl.style.transition = "transform 0.38s cubic-bezier(.4,0,.2,1), opacity 0.38s ease";
+        introModalEl.style.transform = `translate(${dx}px, ${dy}px) scale(0.22)`;
+        introModalEl.style.opacity = "0";
+        introOverlayEl.style.transition = "background-color 0.38s ease";
+        introOverlayEl.style.backgroundColor = "rgba(0, 0, 0, 0)";
+        setTimeout(() => {
+            introModalEl.style.transition = "";
+            introModalEl.style.transform = "";
+            introModalEl.style.opacity = "";
+            introOverlayEl.style.transition = "";
+            introOverlayEl.style.backgroundColor = "";
+            onComplete();
+        }, 380);
+    }
+
+    function hideIntroOverlay() {
+        if (!introShown || !introOverlayEl || !searchBoxEl) return;
+        introShown = false;
+        playIntroExitAnimation(() => {
+            introOverlayEl.classList.add("hidden");
+            // 검색창을 패널의 원래 자리로 되돌린다
+            if (searchBoxOriginalParent && searchBoxEl.parentElement !== searchBoxOriginalParent) {
+                searchBoxOriginalParent.insertBefore(searchBoxEl, searchBoxOriginalNextSibling);
+            }
+            showIntroView("introViewChoice");
+            // 숨겨뒀던 패널을 지금 이 순간 나타나게 하면서, 살짝 튀며 반짝이게 한다
+            if (mapPanelEl) {
+                mapPanelEl.classList.remove("panel-hidden-for-intro", "panel-arrive-pop");
+                // eslint-disable-next-line no-unused-expressions
+                mapPanelEl.offsetWidth; // 리플로우를 강제해 같은 애니메이션을 다시 재생할 수 있게 한다
+                mapPanelEl.classList.add("panel-arrive-pop");
+                setTimeout(() => mapPanelEl.classList.remove("panel-arrive-pop"), 520);
+            }
+        });
+    }
+
+    introSkipBtnEl?.addEventListener("click", hideIntroOverlay);
+    introChoiceSavedBtnEl?.addEventListener("click", enterIntroListView);
+    introChoiceSearchBtnEl?.addEventListener("click", enterIntroSearchView);
+    introListBackBtnEl?.addEventListener("click", () => showIntroView("introViewChoice"));
+    introSearchBackBtnEl?.addEventListener("click", () => showIntroView("introViewChoice"));
 
     function autoSaveActiveCircleIfNeeded(delayMs = 0) {
         if (!currentActiveId || isDraftNewMode || isSavingInProgress || isDeletingInProgress) return;
@@ -1508,6 +1897,7 @@
         updateInputsAndCircle(Number(doc.y), Number(doc.x), getRadiusMeters(), true, currentActiveId, true);
         refreshPinnedActiveMarkers();
         setStatus(`이동 완료: ${doc.place_name || doc.address_name || query}`);
+        hideIntroOverlay();
     }
 
     function showSearchResults(docs, query) {
@@ -1615,7 +2005,8 @@
             }
         });
 
-        requestListFromPanel("초기 리스트 불러오는 중...", false);
+        requestListFromPanel("초기 리스트 불러오는 중...", false, true);
+        requestSavedListsFromPanel();
 
         const handleMapClickAt = (latlng) => {
             if (isDraggingCenterMarker || isDraggingRadiusHandle || isDraggingCircleBody || suppressNextMapClick) return;
