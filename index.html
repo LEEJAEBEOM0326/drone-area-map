@@ -2559,6 +2559,18 @@
 
         const handleMapClickAt = (latlng) => {
             if (isDraggingCenterMarker || isDraggingRadiusHandle || isDraggingCircleBody || suppressNextMapClick) return;
+
+            // 겹친 다른 오버레이(공역 표시 등) 때문에 기존 구역의 클릭이 간헐적으로 지도 클릭으로 새어나오는 경우를 대비해,
+            // 클릭 지점이 이미 저장된 구역 안이면 새 원을 만들지 않고 그 구역을 선택한다
+            const clickedExisting = listEntries.find((entry) => {
+                const dist = computeDistanceMeters(entry.lat, entry.lng, latlng.getLat(), latlng.getLng());
+                return dist <= entry.radius;
+            });
+            if (clickedExisting) {
+                selectExistingAreaEntry(clickedExisting, false);
+                return;
+            }
+
             updateInputsAndCircle(latlng.getLat(), latlng.getLng(), getRadiusMeters(), false, currentActiveId, true);
             refreshPinnedActiveMarkers();
             setStatus("클릭 위치로 새 원 지정 완료 (기존 수정 원 파랑 아이콘 유지, '저장' 버튼 표시)");
