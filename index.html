@@ -715,7 +715,7 @@
     </div>
 </div>
 <div class="wrap">
-    <div class="panel" id="mapPanel">
+    <div class="panel panel-hidden-for-intro" id="mapPanel">
         <div class="panel-header">
             <h3>비행구역 원 설정</h3>
             <button type="button" id="panelToggleBtn" class="panel-toggle" title="패널 접기">접기 ▲</button>
@@ -1050,6 +1050,8 @@
             }
             // 처음 열었고 저장된 구역이 하나도 없을 때만, 검색을 안내하는 가운데 팝업을 띄운다
             if (isInitialLoad && items.length === 0) showIntroOverlay();
+            // 이어서 작업하는 경우(구역이 이미 있음)에는 가운데 팝업 없이 왼쪽 패널을 바로 보여준다
+            if (isInitialLoad && items.length > 0) mapPanelEl?.classList.remove("panel-hidden-for-intro");
         });
     }
 
@@ -1301,6 +1303,12 @@
             listEl.appendChild(row);
         });
     }
+
+    // 왼쪽 패널은 처음부터 숨겨 두고(가운데 팝업 뒤로 잠깐 비치지 않도록), 필요할 때 나타나게 한다.
+    // 지도나 확장 응답이 끝내 오지 않는 경우에 대비해, 일정 시간 뒤에도 팝업이 없으면 패널을 보여준다
+    setTimeout(() => {
+        if (!introShown) mapPanelEl?.classList.remove("panel-hidden-for-intro");
+    }, 8000);
 
     // ===== 처음 들어왔을 때 가운데 팝업: 저장된 목록 있으면 먼저 선택지, 없으면 바로 검색 안내 =====
     // 검색창(#searchBox)을 패널 밖으로 옮겨 팝업 안에 보여주다가, 위치를 고르면 모션과 함께 다시 패널로 되돌린다
