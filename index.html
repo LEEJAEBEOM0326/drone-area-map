@@ -674,6 +674,40 @@
         .handle-delete-btn:hover {
             background: #b71c1c;
         }
+        /* 반경 조절 화살표 옆에 지금 반경을 보여주고, 누르면 직접 입력할 수 있게 한다 */
+        .handle-radius-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            height: 24px;
+            padding: 0 8px;
+            border-radius: 12px;
+            border: 2px solid #ffffff;
+            background: #e65100;
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: bold;
+            line-height: 1;
+            cursor: pointer;
+            white-space: nowrap;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+        }
+        .handle-radius-badge:hover {
+            background: #bf360c;
+        }
+        .handle-radius-input {
+            width: 56px;
+            height: 24px;
+            padding: 0 6px;
+            border-radius: 12px;
+            border: 2px solid #e65100;
+            background: #fff;
+            color: #e65100;
+            font-size: 11px;
+            font-weight: bold;
+            text-align: center;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+        }
     </style>
 </head>
 <body>
@@ -801,6 +835,7 @@
     let marker = null;
     let circle = null;
     let radiusHandleMarker = null;
+    let radiusBadgeEl = null; // 화살표 옆 반경 표시/입력
     let radiusHandleImage = null;
     let actionHandleOverlay = null;
     let actionHandleGroupEl = null;
@@ -1861,12 +1896,73 @@
         }
     }
 
+    // 반경 배지를 숫자 입력칸으로 바꿔, 화살표 옆에서 바로 반경을 수정할 수 있게 한다
+    function startRadiusBadgeEdit() {
+        if (!radiusBadgeEl || radiusBadgeEl.tagName === "INPUT") return;
+        const inputEl = document.createElement("input");
+        inputEl.type = "number";
+        inputEl.min = String(MIN_RADIUS);
+        inputEl.step = String(RADIUS_STEP);
+        inputEl.className = "handle-radius-input";
+        inputEl.value = String(getRadiusMeters());
+        stopOverlayPropagation(inputEl);
+        radiusBadgeEl.replaceWith(inputEl);
+        radiusBadgeEl = inputEl;
+        inputEl.focus();
+        inputEl.select();
+
+        let done = false;
+        const finish = () => {
+            if (done) return;
+            done = true;
+            const { lat, lng } = getFixedCircleCenter();
+            const typed = Number(inputEl.value);
+            if (Number.isFinite(lat) && Number.isFinite(lng) && typed > 0) {
+                radiusInputEl.value = String(typed);
+                applyLiveRadius(typed, true);
+                setStatus(`반경 변경됨: ${snapRadius10m(typed)}m`);
+            }
+            const badgeEl = document.createElement("span");
+            badgeEl.className = "handle-radius-badge";
+            badgeEl.title = "클릭하면 반경을 직접 입력할 수 있습니다";
+            badgeEl.textContent = `${getRadiusMeters()}m`;
+            stopOverlayPropagation(badgeEl);
+            badgeEl.addEventListener("click", (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                e.stopImmediatePropagation();
+                startRadiusBadgeEdit();
+            });
+            inputEl.replaceWith(badgeEl);
+            radiusBadgeEl = badgeEl;
+        };
+        inputEl.addEventListener("blur", finish);
+        inputEl.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") {
+                e.preventDefault();
+                inputEl.blur();
+            }
+        });
+    }
+
     function ensureActionHandleOverlay(handlePos) {
         if (!map) return;
         if (!actionHandleGroupEl) {
             actionHandleGroupEl = document.createElement("div");
             actionHandleGroupEl.className = "handle-action-group";
             stopOverlayPropagation(actionHandleGroupEl);
+
+            radiusBadgeEl = document.createElement("span");
+            radiusBadgeEl.className = "handle-radius-badge";
+            radiusBadgeEl.title = "클릭하면 반경을 직접 입력할 수 있습니다";
+            stopOverlayPropagation(radiusBadgeEl);
+            radiusBadgeEl.addEventListener("click", (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                e.stopImmediatePropagation();
+                startRadiusBadgeEdit();
+            });
+            actionHandleGroupEl.appendChild(radiusBadgeEl);
 
             saveHandleBtnEl = document.createElement("button");
             saveHandleBtnEl.type = "button";
@@ -1904,6 +2000,11 @@
                 e.stopImmediatePropagation();
                 deleteActiveCircleAndItem();
             });
+        }
+
+        // 입력 중이 아닐 때만 배지 글자를 최신 반경으로 맞춘다 (입력 중에 덮어쓰지 않도록)
+        if (radiusBadgeEl && radiusBadgeEl.tagName !== "INPUT") {
+            radiusBadgeEl.textContent = `${getRadiusMeters()}m`;
         }
 
         syncSaveButtonVisibility();
