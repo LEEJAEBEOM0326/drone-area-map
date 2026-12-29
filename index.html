@@ -1636,6 +1636,7 @@
 
     // 구역 이름 = 중심 좌표의 실제 주소 (사이트가 지번 주소를 우선 쓰므로 지번 → 도로명 순)
     const areaLabelCache = new Map();
+    const MAX_AREA_ITEMS = 10;
     const NO_ADDRESS_ALERT =
         "이 위치는 주소를 찾을 수 없어 저장할 수 없습니다.\n바다·하천 위이거나 행정구역 밖일 수 있습니다. 육지 쪽으로 옮겨서 다시 시도해 주세요.";
     async function buildAreaLabel(lat, lng) {
@@ -1670,6 +1671,13 @@
         lngInputEl.value = lng.toFixed(6);
 
         if (isDraftNewMode) {
+            // 드론원스탑은 비행구역을 최대 10개까지만 받으므로, 새 구역은 그 이상 저장하지 않는다
+            if (listEntries.length >= MAX_AREA_ITEMS) {
+                alert(`비행구역은 최대 ${MAX_AREA_ITEMS}개까지 저장할 수 있습니다.
+기존 구역을 삭제한 뒤 추가해 주세요.`);
+                setStatus(`⚠️ 저장되지 않음: 최대 ${MAX_AREA_ITEMS}개까지 저장할 수 있습니다.`, true);
+                return;
+            }
             const labelText = await buildAreaLabel(lat, lng);
             if (labelText.startsWith("주소 없음")) {
                 alert(NO_ADDRESS_ALERT);
@@ -1695,6 +1703,12 @@
                 markSaveEnd(reqId);
                 if (err) {
                     setStatus(`저장 실패: ${err.message}`);
+                    return;
+                }
+                // 확장 쪽에서 거절한 경우(예: 최대 개수 초과) 새 원은 그대로 두고 안내만 한다
+                if (res && res.ok === false) {
+                    alert(res.error || "저장하지 못했습니다.");
+                    setStatus(`⚠️ 저장되지 않음: ${res.error || "알 수 없는 오류"}`, true);
                     return;
                 }
                 isDraftNewMode = false;
