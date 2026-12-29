@@ -416,6 +416,9 @@
             font-weight: bold;
             min-height: 15px;
         }
+        .status.warn {
+            color: #b71c1c;
+        }
         .handle-action-group {
             display: inline-flex;
             align-items: center;
@@ -634,8 +637,9 @@
         if (map) requestListFromPanel("확장 연결을 갱신하는 중...", true);
     };
 
-    function setStatus(msg) {
+    function setStatus(msg, isWarn = false) {
         statusMsgEl.textContent = msg;
+        statusMsgEl.classList.toggle("warn", Boolean(isWarn));
     }
 
     function setSaveButtonsDisabled(disabled) {
@@ -1233,6 +1237,8 @@
 
     // 구역 이름 = 중심 좌표의 실제 주소 (사이트가 지번 주소를 우선 쓰므로 지번 → 도로명 순)
     const areaLabelCache = new Map();
+    const NO_ADDRESS_ALERT =
+        "이 위치는 주소를 찾을 수 없어 저장할 수 없습니다.\n바다·하천 위이거나 행정구역 밖일 수 있습니다. 육지 쪽으로 옮겨서 다시 시도해 주세요.";
     async function buildAreaLabel(lat, lng) {
         const coordText = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
         const cacheKey = `${lat.toFixed(5)},${lng.toFixed(5)}`;
@@ -1266,6 +1272,11 @@
 
         if (isDraftNewMode) {
             const labelText = await buildAreaLabel(lat, lng);
+            if (labelText.startsWith("주소 없음")) {
+                alert(NO_ADDRESS_ALERT);
+                setStatus("⚠️ 저장되지 않음: 주소를 찾을 수 없는 위치입니다.", true);
+                return;
+            }
             const payload = {
                 id: null,
                 label: labelText,
@@ -1308,6 +1319,11 @@
 
         // 원을 옮겼을 수 있으므로 현재 중심 좌표의 주소로 이름을 다시 정한다
         const labelText = await buildAreaLabel(lat, lng);
+        if (labelText.startsWith("주소 없음")) {
+            alert(NO_ADDRESS_ALERT);
+            setStatus("⚠️ 저장되지 않음: 주소를 찾을 수 없는 위치입니다.", true);
+            return;
+        }
 
         const payload = {
             id: currentActiveId || null,
