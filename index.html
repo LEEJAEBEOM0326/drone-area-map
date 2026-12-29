@@ -674,6 +674,9 @@
         .handle-delete-btn:hover {
             background: #b71c1c;
         }
+        .handle-delete-btn.hidden {
+            display: none;
+        }
         /* 반경 조절 화살표 옆에 지금 반경을 보여주고, 누르면 직접 입력할 수 있게 한다 */
         .handle-radius-badge {
             display: inline-flex;
@@ -707,6 +710,25 @@
             font-weight: bold;
             text-align: center;
             box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+        }
+        .handle-radius-save-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            height: 24px;
+            padding: 0 8px;
+            border-radius: 12px;
+            border: 2px solid #ffffff;
+            background: #2e7d32;
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: bold;
+            line-height: 1;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+        }
+        .handle-radius-save-btn:hover {
+            background: #1b5e20;
         }
     </style>
 </head>
@@ -1911,6 +1933,16 @@
         inputEl.focus();
         inputEl.select();
 
+        // 입력 중에는 "삭제(×)" 버튼을 오인 클릭할 수 있으니 숨기고, 대신 "저장" 버튼을 보여준다
+        const confirmBtnEl = document.createElement("button");
+        confirmBtnEl.type = "button";
+        confirmBtnEl.className = "handle-radius-save-btn";
+        confirmBtnEl.title = "반경 저장";
+        confirmBtnEl.textContent = "저장";
+        stopOverlayPropagation(confirmBtnEl);
+        if (deleteHandleBtnEl) deleteHandleBtnEl.classList.add("hidden");
+        inputEl.insertAdjacentElement("afterend", confirmBtnEl);
+
         let done = false;
         const finish = () => {
             if (done) return;
@@ -1922,6 +1954,8 @@
                 applyLiveRadius(typed, true);
                 setStatus(`반경 변경됨: ${snapRadius10m(typed)}m`);
             }
+            confirmBtnEl.remove();
+            if (deleteHandleBtnEl) deleteHandleBtnEl.classList.remove("hidden");
             const badgeEl = document.createElement("span");
             badgeEl.className = "handle-radius-badge";
             badgeEl.title = "클릭하면 반경을 직접 입력할 수 있습니다";
@@ -1936,13 +1970,20 @@
             inputEl.replaceWith(badgeEl);
             radiusBadgeEl = badgeEl;
         };
-        inputEl.addEventListener("blur", finish);
+        confirmBtnEl.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+            finish();
+        });
         inputEl.addEventListener("keydown", (e) => {
             if (e.key === "Enter") {
                 e.preventDefault();
-                inputEl.blur();
+                finish();
             }
         });
+        // 저장 버튼을 누르지 않고 다른 곳을 클릭해 포커스를 잃어도 입력한 값은 반영한다
+        inputEl.addEventListener("blur", () => finish());
     }
 
     function ensureActionHandleOverlay(handlePos) {
